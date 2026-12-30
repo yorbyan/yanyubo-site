@@ -1,5 +1,5 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://yanyubo.com',
+  site: 'https://yorbyan.com',
 });
