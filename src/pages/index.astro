@@ -39,6 +39,52 @@ const labItems = [
       <span class="issue-label">NO. 01 — DIGITAL GARDEN</span>
     </div>
 
+    <figure class="scenic-window" id="scenic-window" aria-label="书房窗景：清晨薄雾远山">
+      <img
+        class="scenic-poster"
+        src="/media/dawn-window-poster.webp"
+        alt="清晨薄雾中的层叠远山与平静湖面"
+        width="1280"
+        height="720"
+        decoding="async"
+        fetchpriority="high"
+      />
+      <video
+        class="scenic-video"
+        id="scenic-video"
+        muted
+        loop
+        playsinline
+        preload="none"
+        poster="/media/dawn-window-poster.webp"
+        aria-hidden="true"
+      >
+        <source src="/media/dawn-window.mp4" type="video/mp4" />
+        <source src="/media/dawn-window.webm" type="video/webm" />
+      </video>
+      <div class="scenic-veil" aria-hidden="true"></div>
+      <figcaption class="scenic-chrome">
+        <span class="scenic-caption">窗景 · 晨雾远山</span>
+        <button
+          type="button"
+          class="scenic-toggle"
+          id="scenic-toggle"
+          aria-pressed="false"
+          aria-label="暂停窗景动态"
+          title="暂停或继续播放窗景"
+        >
+          <svg class="icon-pause" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1.2" />
+            <rect x="14" y="5" width="4" height="14" rx="1.2" />
+          </svg>
+          <svg class="icon-play" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+            <path d="M7.5 5.6a1 1 0 0 1 1.5-.86l10 6.4a1 1 0 0 1 0 1.72l-10 6.4A1 1 0 0 1 7.5 18.4V5.6Z" />
+          </svg>
+          <span data-scenic-label>静谧</span>
+        </button>
+      </figcaption>
+    </figure>
+
     <div class="hero-main">
       <div class="hero-copy">
         <h1>你好，我是 <span class="name-serif">YAN</span></h1>
@@ -153,6 +199,90 @@ const labItems = [
   <blockquote class="colophon-quote reveal reveal-delay-3">
     <p>「不必等做出惊天动地的作品才点亮一盏灯；能安静记录下自己此刻的好奇，就已经足够。」</p>
   </blockquote>
+
+  <script>
+    const scenicWrap = document.getElementById('scenic-window');
+    const scenicVideo = document.getElementById('scenic-video') as HTMLVideoElement | null;
+    const scenicToggle = document.getElementById('scenic-toggle') as HTMLButtonElement | null;
+    const scenicLabel = scenicToggle?.querySelector<HTMLElement>('[data-scenic-label]');
+
+    if (scenicWrap && scenicVideo && scenicToggle) {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let userPaused = reducedMotion;
+      try {
+        const saved = localStorage.getItem('scenicMotion');
+        if (saved === 'paused') userPaused = true;
+        if (saved === 'playing') userPaused = false;
+      } catch {
+        // 忽略存储限制
+      }
+
+      let isVisible = true;
+      let hasStartedLoad = false;
+
+      const syncUi = (paused: boolean) => {
+        scenicWrap.dataset.paused = paused ? 'true' : 'false';
+        scenicToggle.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        scenicToggle.setAttribute('aria-label', paused ? '播放窗景动态' : '暂停窗景动态');
+        if (scenicLabel) scenicLabel.textContent = paused ? '动起来' : '静谧';
+      };
+
+      const startVideo = () => {
+        if (!hasStartedLoad) {
+          hasStartedLoad = true;
+          scenicVideo.load();
+        }
+        scenicVideo.play().catch(() => {
+          // 浏览器省电模式阻止自动播放时保留静图
+          syncUi(true);
+        });
+      };
+
+      const syncPlayback = () => {
+        syncUi(userPaused);
+        if (userPaused || document.hidden || !isVisible) {
+          scenicVideo.pause();
+        } else {
+          startVideo();
+        }
+      };
+
+      scenicVideo.addEventListener('playing', () => {
+        scenicWrap.classList.add('is-playing');
+      });
+
+      scenicToggle.addEventListener('click', () => {
+        userPaused = !userPaused;
+        try {
+          localStorage.setItem('scenicMotion', userPaused ? 'paused' : 'playing');
+        } catch {
+          // 忽略存储限制
+        }
+        syncPlayback();
+      });
+
+      document.addEventListener('visibilitychange', syncPlayback);
+
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            isVisible = entries.some((entry) => entry.isIntersecting);
+            syncPlayback();
+          },
+          { threshold: 0.05 }
+        );
+        io.observe(scenicWrap);
+      }
+
+      // 首屏文字渲染完成后再柔和启动视频，不阻塞首屏
+      if (document.readyState === 'complete') {
+        syncPlayback();
+      } else {
+        window.addEventListener('load', syncPlayback, { once: true });
+        syncUi(userPaused);
+      }
+    }
+  </script>
 </Layout>
 
 <style>
@@ -612,7 +742,146 @@ const labItems = [
     line-height: 1.85;
   }
 
+  /* 书房窗景：低负担延迟淡入 + 深浅主题自适应 */
+  .scenic-window {
+    position: relative;
+    margin: 0 0 1.85rem;
+    height: clamp(168px, 27vw, 238px);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--code-bg);
+    box-shadow: var(--shadow-soft);
+    isolation: isolate;
+  }
+
+  .scenic-poster,
+  .scenic-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 48%;
+    display: block;
+    transition: opacity 0.85s ease, filter 0.35s ease;
+  }
+
+  .scenic-video {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .scenic-window.is-playing .scenic-video {
+    opacity: 1;
+  }
+
+  :global(:root[data-theme="dark"]) .scenic-poster,
+  :global(:root[data-theme="dark"]) .scenic-video {
+    filter: brightness(0.68) contrast(1.06) saturate(0.88);
+  }
+
+  .scenic-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--bg) 52%, transparent) 0%,
+        color-mix(in srgb, var(--bg) 12%, transparent) 34%,
+        transparent 68%
+      ),
+      radial-gradient(ellipse 100% 90% at 50% 50%, transparent 62%, rgba(34, 31, 28, 0.14) 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  :global(:root[data-theme="dark"]) .scenic-veil {
+    background:
+      linear-gradient(
+        to top,
+        rgba(19, 18, 16, 0.68) 0%,
+        rgba(19, 18, 16, 0.22) 38%,
+        rgba(19, 18, 16, 0.16) 100%
+      ),
+      radial-gradient(ellipse 100% 90% at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.36) 100%);
+    box-shadow: inset 0 0 0 1px rgba(236, 230, 220, 0.08);
+  }
+
+  .scenic-chrome {
+    position: absolute;
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: 0.72rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    pointer-events: none;
+  }
+
+  .scenic-caption {
+    font-family: var(--font-serif);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: rgba(255, 253, 249, 0.92);
+    text-shadow: 0 1px 8px rgba(19, 18, 16, 0.45);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(24, 22, 19, 0.28);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .scenic-toggle {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.62rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 253, 249, 0.22);
+    background: rgba(24, 22, 19, 0.34);
+    color: rgba(255, 253, 249, 0.92);
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    opacity: 0.78;
+    transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .scenic-toggle:hover {
+    opacity: 1;
+    background: rgba(24, 22, 19, 0.54);
+    border-color: rgba(255, 253, 249, 0.42);
+  }
+
+  .scenic-toggle .icon-play {
+    display: none;
+  }
+
+  .scenic-window[data-paused="true"] .scenic-toggle .icon-pause {
+    display: none;
+  }
+
+  .scenic-window[data-paused="true"] .scenic-toggle .icon-play {
+    display: block;
+  }
+
   @media (max-width: 620px) {
+    .scenic-window {
+      margin-bottom: 1.45rem;
+      border-radius: 13px;
+    }
+    .scenic-chrome {
+      left: 0.65rem;
+      right: 0.65rem;
+      bottom: 0.55rem;
+    }
     .hero-main {
       grid-template-columns: 1fr;
       gap: 1.4rem;
