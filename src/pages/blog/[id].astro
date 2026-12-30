@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import { getReadingStats } from '../../utils/readingTime';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
@@ -13,46 +14,138 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content } = await render(post);
 const formattedDate = post.data.pubDate.toISOString().slice(0, 10);
+const stats = getReadingStats(post.body ?? '');
 ---
 
-<Layout title={`${post.data.title} · YAN`} description={post.data.description}>
-  <a href="/" class="back">← 返回首页</a>
+<Layout
+  title={`${post.data.title} · YAN`}
+  description={post.data.description}
+  showReadingProgress={true}
+>
+  <a href="/" class="back reveal">
+    <span aria-hidden="true">←</span>
+    <span>返回首页</span>
+  </a>
 
-  <article class="prose">
+  <article class="article reveal reveal-delay-1">
     <header class="article-header">
       <div class="meta">
         <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
-        <div class="tags">
-          {post.data.tags.map((tag) => (
-            <span class="tag">{tag}</span>
-          ))}
-        </div>
+        <span class="meta-dot">·</span>
+        <span>{stats.label}</span>
+        <span class="meta-dot">·</span>
+        <span>约 {stats.words} 字</span>
       </div>
+
       <h1>{post.data.title}</h1>
       <p class="subtitle">{post.data.description}</p>
+
+      {post.data.tags.length > 0 && (
+        <div class="tags">
+          {post.data.tags.map((tag) => (
+            <span class="tag"># {tag}</span>
+          ))}
+        </div>
+      )}
     </header>
 
-    <div class="content">
+    <div class="content" id="article-content">
       <Content />
     </div>
+
+    <footer class="article-end">
+      <span class="end-mark" aria-hidden="true">完</span>
+      <p class="end-note">谢谢读到这里。如果这些记录刚好帮到你，欢迎来 GitHub 或邮件聊聊。</p>
+      <div class="end-actions">
+        <a href="/" class="end-btn">← 回到手记列表</a>
+        <button type="button" class="end-btn" id="back-to-top">↑ 回到顶部</button>
+      </div>
+    </footer>
   </article>
+
+  <script>
+    // 1. 表格外包横向滚动容器，保证手机端不撑破布局
+    const content = document.getElementById('article-content');
+    if (content) {
+      content.querySelectorAll('table').forEach((table) => {
+        if (table.parentElement?.classList.contains('table-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'table-wrap';
+        table.parentNode?.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
+
+      // 2. 给代码块加上一键复制按钮
+      content.querySelectorAll('pre').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-block')) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = '复制';
+        copyBtn.setAttribute('aria-label', '复制代码');
+
+        copyBtn.addEventListener('click', async () => {
+          const text = pre.innerText;
+          try {
+            await navigator.clipboard.writeText(text);
+            copyBtn.textContent = '已复制 ✓';
+            copyBtn.classList.add('copied');
+            window.dispatchEvent(new CustomEvent('site:toast', { detail: '代码已复制到剪贴板' }));
+            window.setTimeout(() => {
+              copyBtn.textContent = '复制';
+              copyBtn.classList.remove('copied');
+            }, 1800);
+          } catch {
+            copyBtn.textContent = '复制失败';
+            window.setTimeout(() => {
+              copyBtn.textContent = '复制';
+            }, 1500);
+          }
+        });
+
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(copyBtn);
+        wrapper.appendChild(pre);
+      });
+    }
+
+    // 3. 回到顶部
+    document.getElementById('back-to-top')?.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
 </Layout>
 
 <style>
   .back {
-    display: inline-block;
-    font-size: 0.88rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
     color: var(--muted);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.9rem;
+    padding: 0.3rem 0.7rem;
+    margin-left: -0.7rem;
+    border-radius: 999px;
+    transition: color 0.18s ease, background-color 0.18s ease;
   }
 
   .back:hover {
     color: var(--accent);
+    background: var(--tag-bg);
+  }
+
+  .article {
+    max-width: 68ch;
+    margin: 0 auto;
   }
 
   .article-header {
-    margin-bottom: 2.2rem;
-    padding-bottom: 1.5rem;
+    margin-bottom: 2.6rem;
+    padding-bottom: 1.8rem;
     border-bottom: 1px solid var(--border);
   }
 
@@ -60,90 +153,284 @@ const formattedDate = post.data.pubDate.toISOString().slice(0, 10);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    font-size: 0.82rem;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
     color: var(--muted);
-    margin-bottom: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .meta-dot {
+    color: var(--faint);
+  }
+
+  .article-header h1 {
+    margin: 0 0 1rem;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: clamp(1.55rem, 3.6vw, 2.05rem);
+    line-height: 1.38;
+    letter-spacing: 0.01em;
+  }
+
+  .subtitle {
+    margin: 0 0 1.25rem;
+    font-size: 0.98rem;
+    color: var(--muted);
+    line-height: 1.8;
   }
 
   .tags {
     display: flex;
-    gap: 0.4rem;
     flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
   .tag {
-    padding: 0.12rem 0.55rem;
+    padding: 0.16rem 0.62rem;
     border-radius: 999px;
     background: var(--tag-bg);
-    font-size: 0.75rem;
-  }
-
-  .article-header h1 {
-    margin: 0 0 0.75rem;
-    font-size: 1.7rem;
-    line-height: 1.35;
-    letter-spacing: -0.02em;
-  }
-
-  .subtitle {
-    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
     color: var(--muted);
-    font-size: 0.96rem;
+  }
+
+  /* 正文排版 */
+  .content {
+    color: var(--text-soft);
+    font-size: 1rem;
+    line-height: 1.9;
   }
 
   .content :global(h2) {
-    margin-top: 2.2rem;
-    margin-bottom: 0.75rem;
-    font-size: 1.25rem;
-    letter-spacing: -0.01em;
+    margin-top: 2.8rem;
+    margin-bottom: 0.95rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px dashed var(--border);
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: 1.32rem;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+
+  .content :global(h3) {
+    margin-top: 2rem;
+    margin-bottom: 0.65rem;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: 1.08rem;
+    color: var(--text);
   }
 
   .content :global(p) {
-    margin: 0.9rem 0;
+    margin: 1.05rem 0;
+  }
+
+  .content :global(strong) {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .content :global(a) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    text-underline-offset: 4px;
   }
 
   .content :global(ul),
   .content :global(ol) {
-    padding-left: 1.35rem;
-    margin: 0.9rem 0;
+    padding-left: 1.45rem;
+    margin: 1rem 0;
   }
 
   .content :global(li) {
-    margin: 0.45rem 0;
+    margin: 0.55rem 0;
+  }
+
+  .content :global(li::marker) {
+    color: var(--accent);
   }
 
   .content :global(code) {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.86em;
+    font-family: var(--font-mono);
+    font-size: 0.85em;
     background: var(--code-bg);
-    padding: 0.15rem 0.4rem;
-    border-radius: 5px;
+    color: var(--text);
+    padding: 0.14rem 0.42rem;
+    border-radius: 6px;
+  }
+
+  /* 代码块 + 复制按钮 */
+  .content :global(.code-block) {
+    position: relative;
+    margin: 1.5rem 0;
+  }
+
+  .content :global(.copy-btn) {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.65rem;
+    z-index: 2;
+    padding: 0.22rem 0.62rem;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .content :global(.copy-btn:hover),
+  .content :global(.copy-btn.copied) {
+    color: var(--accent);
+    border-color: var(--accent);
   }
 
   .content :global(pre) {
+    margin: 0;
     background: var(--code-bg);
-    padding: 1rem;
-    border-radius: 10px;
+    padding: 1.15rem 1.25rem;
+    border-radius: 14px;
     overflow-x: auto;
     border: 1px solid var(--border);
+    line-height: 1.65;
+    font-size: 0.86rem;
   }
 
   .content :global(pre code) {
     background: transparent;
     padding: 0;
+    border-radius: 0;
+    font-size: inherit;
   }
 
+  /* 表格美化 */
+  .content :global(.table-wrap) {
+    margin: 1.6rem 0;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .content :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .content :global(th),
+  .content :global(td) {
+    padding: 0.78rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .content :global(th) {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--text);
+    background: var(--table-head);
+    white-space: nowrap;
+  }
+
+  .content :global(tr:last-child td) {
+    border-bottom: none;
+  }
+
+  /* 引言 */
+  .content :global(blockquote) {
+    margin: 1.5rem 0;
+    padding: 0.85rem 1.25rem;
+    border-left: 2px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 0 12px 12px 0;
+    font-family: var(--font-serif);
+    color: var(--text-soft);
+  }
+
+  .content :global(blockquote p) {
+    margin: 0.35rem 0;
+  }
+
+  /* 文艺分割线 */
   .content :global(hr) {
     border: none;
-    border-top: 1px solid var(--border);
-    margin: 2rem 0;
+    margin: 2.5rem 0;
+    text-align: center;
+    height: 1.2rem;
   }
 
-  .content :global(blockquote) {
-    margin: 1.2rem 0;
-    padding: 0.25rem 1rem;
-    border-left: 3px solid var(--accent);
+  .content :global(hr::before) {
+    content: "·  ·  ·";
+    font-family: var(--font-serif);
+    color: var(--faint);
+    letter-spacing: 0.55em;
+    font-size: 0.95rem;
+  }
+
+  /* 篇末收束 */
+  .article-end {
+    margin-top: 3.4rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.9rem;
+  }
+
+  .end-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--font-serif);
+    font-size: 0.92rem;
+    display: grid;
+    place-items: center;
+    opacity: 0.85;
+  }
+
+  .end-note {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 0.92rem;
     color: var(--muted);
+  }
+
+  .end-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.65rem;
+    margin-top: 0.4rem;
+  }
+
+  .end-btn {
+    padding: 0.42rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-soft);
+    font-family: var(--font-sans);
+    font-size: 0.83rem;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  }
+
+  .end-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
   }
 </style>

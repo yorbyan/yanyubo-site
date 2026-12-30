@@ -1,6 +1,6 @@
 # yanyubo.com
 
-极简 Astro 5 个人主页 + 实验笔记站。
+日系杂志留白风的 Astro 5 个人主页 + 实验笔记站。
 
 ## 本地预览（不占 C 盘缓存）
 
@@ -15,7 +15,7 @@ npm run dev
 
 ## 新增文章
 
-在 `src/content/blog/` 下新建任意 `.md` 文件，顶部加上 Frontmatter 即可自动出现在首页：
+在 `src/content/blog/` 下新建任意 `.md` 文件，顶部加上 Frontmatter 即可自动出现在首页（阅读时间自动计算）：
 
 ```markdown
 ---
@@ -28,9 +28,13 @@ tags: ["标签1", "标签2"]
 正文内容...
 ```
 
-## 部署到 Cloudflare Pages
+## 更换个人头像
 
-1. 把本目录推送到 GitHub 仓库。
-2. 在 Cloudflare 控制台进入 **Workers & Pages → Pages → Connect to Git**，选择仓库。
-3. 构建预设选 **Astro**（Build command: `npm run build`，Output directory: `dist`）。
-4. 部署完成后在 **Custom domains** 绑定 `yanyubo.com`（不会影响 `mcp.yanyubo.com` 隧道）。
+将图片放到 `public/avatar.jpg`（或 `.png`），然后把 `src/pages/index.astro` 中 `.monogram-card` 里的文字徽标替换为 `<img src="/avatar.jpg" alt="YAN" class="avatar-img" />` 并加上 `object-fit: cover` 即可。
+
+## 部署到 Cloudflare Workers
+
+1. 推送改动到 GitHub 仓库 `yorbyan/yanyubo-site`（Cloudflare 会自动触发构建与发布）。
+2. 如需首次关联，在 Cloudflare 控制台进入 **Workers & Pages → 创建应用程序 → 导入 Git 仓库**，选择 `yorbyan/yanyubo-site`。
+3. 构建命令：`npm run build`；部署命令：`npx -y wrangler deploy --assets=./dist --name=yanyubo-site --compatibility-date=2026-12-01`。
+4. 在项目 **Domains** 标签页绑定主域名 `yanyubo.com`（不会影响 `mcp.yanyubo.com` 隧道）。
