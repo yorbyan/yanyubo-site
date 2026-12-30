@@ -1,0 +1,252 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const formatDate = (date: Date) =>
+  date.toISOString().slice(0, 10);
+---
+
+<Layout title="Yan Yubo — Personal Space">
+  <section class="hero">
+    <p class="eyebrow">Digital Garden &amp; Lab</p>
+    <h1>你好，我是颜煜浡</h1>
+    <p class="bio">
+      机器人工程在读，平时喜欢折腾开源 AI 视频生成工作流、多 Agent 自动化流水线，以及各种奇奇怪怪的本地效率工具。这里是我在互联网上的小房间，用来记录实验过程与踩坑笔记。
+    </p>
+    <div class="links">
+      <a href="https://github.com/yorbyan" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <a href="https://space.bilibili.com/1063373286" target="_blank" rel="noreferrer">B站 ↗</a>
+      <button
+        type="button"
+        class="link-btn"
+        data-copy="59615446769"
+        title="点击复制抖音号"
+      >
+        抖音: 59615446769
+      </button>
+      <a href="mailto:yorbyan.me@gmail.com">Gmail ↗</a>
+    </div>
+  </section>
+
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+      const original = btn.textContent;
+      btn.addEventListener('click', async () => {
+        const value = btn.dataset.copy;
+        if (!value) return;
+        try {
+          await navigator.clipboard.writeText(value);
+          btn.textContent = '已复制抖音号 ✓';
+          setTimeout(() => {
+            btn.textContent = original;
+          }, 1800);
+        } catch {
+          btn.textContent = value;
+        }
+      });
+    });
+  </script>
+
+  <section id="notes" class="section">
+    <div class="section-head">
+      <h2>Notes &amp; Logs</h2>
+      <span class="count">{posts.length} 篇</span>
+    </div>
+
+    <div class="post-list">
+      {posts.map((post) => (
+        <a href={`/blog/${post.id}`} class="post-card">
+          <div class="post-meta">
+            <time datetime={post.data.pubDate.toISOString()}>
+              {formatDate(post.data.pubDate)}
+            </time>
+            <div class="tags">
+              {post.data.tags.slice(0, 3).map((tag) => (
+                <span class="tag">{tag}</span>
+              ))}
+            </div>
+          </div>
+          <h3>{post.data.title}</h3>
+          <p>{post.data.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section id="lab" class="section">
+    <div class="section-head">
+      <h2>Lab / 正在折腾</h2>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-card">
+        <h3>开源 AI 视频流水线</h3>
+        <p>本地 3D 灰白模 + MiniMax-H3 Ref2VA + 多 Agent 分工质检。</p>
+      </div>
+      <div class="lab-card">
+        <h3>私有域名 + 本地 AI 枢纽</h3>
+        <p>基于 Cloudflare Tunnel 的随时远程操控方案，让手机也能调动本机工作流。</p>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .hero {
+    margin-bottom: 3.5rem;
+  }
+
+  .eyebrow {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin: 0 0 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .hero h1 {
+    font-size: 2rem;
+    line-height: 1.25;
+    margin: 0 0 1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .bio {
+    color: var(--muted);
+    margin: 0 0 1.4rem;
+    font-size: 1rem;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    font-size: 0.9rem;
+  }
+
+  .links a,
+  .links .link-btn {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .links a:hover,
+  .links .link-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .section {
+    margin-top: 3rem;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1.1rem;
+  }
+
+  .section-head h2 {
+    font-size: 1.15rem;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .count {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .post-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .post-card {
+    display: block;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .post-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .post-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .tags {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    background: var(--tag-bg);
+    font-size: 0.74rem;
+  }
+
+  .post-card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.08rem;
+    line-height: 1.45;
+  }
+
+  .post-card p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+  }
+
+  .lab-card {
+    padding: 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .lab-card h3 {
+    margin: 0 0 0.4rem;
+    font-size: 0.98rem;
+  }
+
+  .lab-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+</style>

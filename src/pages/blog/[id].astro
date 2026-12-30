@@ -1,0 +1,149 @@
+---
+import { getCollection, render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const formattedDate = post.data.pubDate.toISOString().slice(0, 10);
+---
+
+<Layout title={`${post.data.title} · Yan Yubo`} description={post.data.description}>
+  <a href="/" class="back">← 返回首页</a>
+
+  <article class="prose">
+    <header class="article-header">
+      <div class="meta">
+        <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
+        <div class="tags">
+          {post.data.tags.map((tag) => (
+            <span class="tag">{tag}</span>
+          ))}
+        </div>
+      </div>
+      <h1>{post.data.title}</h1>
+      <p class="subtitle">{post.data.description}</p>
+    </header>
+
+    <div class="content">
+      <Content />
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .back {
+    display: inline-block;
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+  }
+
+  .back:hover {
+    color: var(--accent);
+  }
+
+  .article-header {
+    margin-bottom: 2.2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .tags {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    padding: 0.12rem 0.55rem;
+    border-radius: 999px;
+    background: var(--tag-bg);
+    font-size: 0.75rem;
+  }
+
+  .article-header h1 {
+    margin: 0 0 0.75rem;
+    font-size: 1.7rem;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.96rem;
+  }
+
+  .content :global(h2) {
+    margin-top: 2.2rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+  }
+
+  .content :global(p) {
+    margin: 0.9rem 0;
+  }
+
+  .content :global(ul),
+  .content :global(ol) {
+    padding-left: 1.35rem;
+    margin: 0.9rem 0;
+  }
+
+  .content :global(li) {
+    margin: 0.45rem 0;
+  }
+
+  .content :global(code) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: var(--code-bg);
+    padding: 0.15rem 0.4rem;
+    border-radius: 5px;
+  }
+
+  .content :global(pre) {
+    background: var(--code-bg);
+    padding: 1rem;
+    border-radius: 10px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+  }
+
+  .content :global(pre code) {
+    background: transparent;
+    padding: 0;
+  }
+
+  .content :global(hr) {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2rem 0;
+  }
+
+  .content :global(blockquote) {
+    margin: 1.2rem 0;
+    padding: 0.25rem 1rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+  }
+</style>
